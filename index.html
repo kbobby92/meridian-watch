@@ -570,7 +570,18 @@ function ago(ms) {
   const h = Math.round(m / 60); if (h < 48) return h + "h ago";
   return Math.round(h / 24) + "d ago";
 }
-const delta = h => { const t = h.trend || []; return t.length > 1 ? h.score - t[0] : 0; };
+/* Last 7 days of scores (today plus the 7 days before) from the daily history collection, ending with the
+   current score. The hotspot's own `trend` list only gains a value on days the score changes, so it can span
+   weeks; it is used only when there is no daily history. */
+function week(h) {
+  const hist = (state.history || []).filter(d => d.scores && d.scores[h.id] != null).sort((a, b) => a.id.localeCompare(b.id));
+  if (hist.length < 2) return h.trend || [];
+  const last = hist[hist.length - 1].id, from = new Date(Date.parse(last + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
+  const v = hist.filter(d => d.id >= from).map(d => d.scores[h.id]);
+  if (h.score != null && v[v.length - 1] !== h.score) v.push(h.score);
+  return v;
+}
+const delta = h => { const t = week(h); return t.length > 1 ? h.score - t[0] : 0; };
 const deltaHtml = d => `<span class="dl" style="color:${d > 0 ? "var(--high)" : d < 0 ? "var(--watch)" : "var(--text-3)"}">${d > 0 ? "▲ " + d : d < 0 ? "▼ " + -d : "— 0"} <span style="color:var(--text-3)">7d</span></span>`;
 
 function tick() { const d = new Date(); $("clock").innerHTML = `<b>${d.toISOString().slice(11, 16)}</b> UTC · ${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}`; }
@@ -1134,7 +1145,7 @@ function renderRisk() {
       <td><div class="nm">${esc(h.name)}</div><div class="rg">${esc(h.region)} · ${s[0]}</div></td>
       <td class="r"><span class="sc" style="color:${s[1]}">${h.score}</span></td>
       <td class="r">${deltaHtml(delta(h)).replace(/ <span[^>]*>7d<\/span>/, "")}</td>
-      <td class="r spk">${spark(h.trend, s[2])}</td></tr>`; }).join("") +
+      <td class="r spk">${spark(week(h), s[2])}</td></tr>`; }).join("") +
     `</tbody></table><p class="foot">Select a hotspot for its full dossier. The index is an analytical assessment of current reporting, not an official measure. ${state.meta?.note ? esc(state.meta.note) : ""}</p></div>`;
   p.querySelectorAll("tr.row").forEach(el => { const go = () => openDossier(el.dataset.id); el.onclick = go; el.onkeydown = e => { if (e.key === "Enter") go(); }; });
 }
