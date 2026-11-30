@@ -404,6 +404,17 @@ a.btn .sw { width: 8px; height: 8px; border-radius: 2px; }
 .hb.lift span { top: -40px; }
 .hb.lift::after { content: ""; position: absolute; left: -1px; top: -20px; width: 2px; height: 18px; background: var(--c); opacity: .7; pointer-events: none; }
 .hb.lift::before { content: ""; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); pointer-events: none; }
+/* Located event markers: fixed on-screen size with a dark outline and a coloured halo so they read
+   against land, control areas and hotspot rings at any zoom. The invisible ::before widens the hit area. */
+.evm { position: relative; width: 0; height: 0; pointer-events: auto; cursor: pointer; }
+.evm::before { content: ""; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; }
+.evm i { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; background: var(--c); border: 2px solid #0b0f15; box-shadow: 0 0 0 1.5px var(--c), 0 0 10px 1px var(--c), 0 1px 4px rgba(0,0,0,.7); transition: transform .15s; }
+.evm.big i { left: -8px; top: -8px; width: 16px; height: 16px; }
+.evm:hover i { transform: scale(1.4); }
+.evm.old i { opacity: .75; box-shadow: 0 0 0 1.5px var(--c), 0 1px 4px rgba(0,0,0,.7); }
+.evm.on::after { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--c); pointer-events: none; animation: evp 2s ease-out infinite; }
+@keyframes evp { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .evm.on::after { animation: none; transform: scale(1.8); opacity: .6; } }
 .cp-label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--choke); cursor: pointer; white-space: nowrap; transform: translate(-4px, -50%); display: flex; align-items: center; gap: 4px; text-shadow: 0 0 3px #000, 0 0 6px #000; pointer-events: auto; }
 .cp-label::before { content: ""; width: 6px; height: 6px; background: var(--dc, var(--choke)); transform: rotate(45deg); }
 
@@ -592,6 +603,10 @@ function initGlobe() {
         el.style.setProperty("--c", sevOf(h.score)[2]); el.title = `${h.name} · index ${h.score} (${sevOf(h.score)[0]}) · click for dossier`;
         el.innerHTML = `<b>${h.score}</b>${d.label ? `<span>${esc(h.short || h.name)}</span>` : ""}`;
         el.onclick = e => { e.stopPropagation(); pointClickAt = Date.now(); openDossier(h.id); }; return el; }
+      if (d.kind === "ev") { const e = d.e, el = document.createElement("div");
+        el.className = "evm" + d.big + (evRecent(e) ? "" : " old") + (e.ongoing ? " on" : ""); el.style.setProperty("--c", evColor(e, 1));
+        el.title = `${e.title} · ${e.type} · ${e.place || e.country || ""} · ${e.ts ? ago(Date.parse(e.ts)) : ""}${e.ongoing ? " · ongoing" : ""}`;
+        el.innerHTML = "<i></i>"; el.onclick = ev => { ev.stopPropagation(); pointClickAt = Date.now(); showEvent(e); }; return el; }
       if (d.kind === "city") { const c = document.createElement("div"); c.className = "city" + (d.cap ? " cap" : ""); c.innerHTML = `<i></i>${esc(d.name)}`; return c; }
       const el = document.createElement("div"); el.className = "cp-label"; el.style.setProperty("--dc", CP_COLOR[d.status] || "var(--choke)"); el.textContent = d.short || d.name; el.title = d.name + " · " + d.status + (d.flowPre != null ? ` · oil now ${d.flowNow}M barrels/day (was ${d.flowPre}M)` : ""); el.onclick = () => showChoke(d.id); return el; })
     .particlesData([]).particlesList(d => d.pts).particleLat("lat").particleLng("lng").particleAltitude("alt")
@@ -806,8 +821,16 @@ const evRecent = d => d.ts && Date.now() - Date.parse(d.ts) < 864e5;
 const evAge = e => Date.now() - Date.parse(e.ts);
 const recentEvents = () => (state.events || []).filter(e => e.lat != null && e.lng != null && e.ts && (evAge(e) < 864e5 || (e.ongoing && evAge(e) < 30 * 864e5)));
 let evAlt = 2.35, evZoomT = 0;
-/* Dot radius in degrees, so it is scaled with the camera altitude to stay about the same size on screen. */
-const evR = () => Math.max(0.03, Math.min(0.42, 0.42 * Math.pow(evAlt / 2.35, 0.7)));
+/* Markers are fixed-size HTML dots, so the fan-out spacing is worked out in screen pixels:
+   measure how many degrees one pixel spans at the centre of the view and use about 8 px. */
+function evR() {
+  try {
+    const p = G.pointOfView(), a = G.getScreenCoords(p.lat, p.lng, 0), b = G.getScreenCoords(p.lat + 1, p.lng, 0);
+    const px = Math.hypot(b.x - a.x, b.y - a.y);
+    if (px > 0.01) return Math.min(4, 8 / px);
+  } catch {}
+  return Math.max(0.03, Math.min(0.6, 0.6 * evAlt / 2.35));
+}
 function evLayout(list) {
   const r = evR(), groups = [];
   for (const e of list) {
@@ -824,8 +847,9 @@ function evLayout(list) {
 }
 function drawEvents() {
   if (!G) return; evAlt = G.pointOfView().altitude;
-  G.labelsData(state.layers.ev && state.mode === "situation" ? evLayout(recentEvents()) : []);
+  drawHtml();
 }
+const evShown = () => state.layers.ev && state.mode === "situation" ? evLayout(recentEvents()) : [];
 function eventsOnZoom() {
   if (!G || !(state.layers.ev && state.mode === "situation")) return;
   if (Math.abs(G.pointOfView().altitude / evAlt - 1) < 0.12) return;
@@ -1025,7 +1049,10 @@ function drawHtml() {
   if (!G) return;
   const cities = visibleCities();
   const hot = state.layers.hot ? state.hotspots.map(h => ({ kind: "hot", h, lat: h.lat, lng: h.lng, sel: h.id === state.open, label: cityTier >= 1 || h.id === state.open, lift: cityTier >= 1 })) : [];
-  G.htmlElementsData([...(state.layers.cp ? state.chokepoints : []), ...cities, ...hot]);
+  evAlt = G.pointOfView().altitude;
+  const big = cityTier >= 1 ? " big" : "";
+  const evs = evShown().map(e => ({ kind: "ev", e, lat: e.__lat, lng: e.__lng, big }));
+  G.htmlElementsData([...(state.layers.cp ? state.chokepoints : []), ...cities, ...hot, ...evs]);
 }
 
 function inspectAt(lat, lng) {
