@@ -146,6 +146,13 @@ a.btn .sw { width: 8px; height: 8px; border-radius: 2px; }
 .sub { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .empty { border: 1px dashed var(--border-strong); border-radius: 4px; padding: 16px; color: var(--text-2); font-size: 12.5px; }
 .empty b { color: var(--text); display: block; margin-bottom: 2px; font-weight: 600; }
+.howto { margin: 2px 0 10px; font-size: 11.5px; color: var(--text-2); line-height: 1.5; }
+.howto summary { cursor: pointer; color: var(--text-3); font-size: 11px; list-style: none; display: inline-flex; align-items: center; gap: 5px; }
+.howto summary::-webkit-details-marker { display: none; }
+.howto summary::before { content: "ⓘ"; font-size: 12px; }
+.howto summary:hover { color: var(--text); }
+.howto[open] summary { color: var(--text); margin-bottom: 4px; }
+.howto p { margin: 4px 0 0; }
 .foot { font-size: 11px; color: var(--text-3); margin-top: 12px; line-height: 1.5; }
 
 /* index table */
@@ -1139,6 +1146,10 @@ function renderRisk() {
   const p = $("p-risk"); const hs = [...state.hotspots].sort((a, b) => b.score - a.score);
   if (!hs.length) { p.innerHTML = `<div class="pane-inner">${emptyBlock("No hotspots yet", "Ranked conflict zones with a 0–100 escalation index appear here once the briefing loads.")}</div>`; return; }
   p.innerHTML = `<div class="pane-inner"><div class="sub"><span class="label">Escalation index · 0–100</span><span class="muted">${state.meta ? "Assessed " + fmtDate(state.meta.updatedAt, true) : ""}</span></div>
+    <details class="howto"><summary>How this is scored</summary>
+      <p>Twice a day, an AI-assisted review of current reporting rates each hotspot on five factors from 0 to 100: kinetic activity, escalation potential, humanitarian toll, economic spillover and diplomatic deadlock. The index is an overall judgment informed by those factors and the latest events, not a fixed formula, and it moves in small steps unless events clearly justify more.</p>
+      <p>Levels: <b style="color:var(--crit)">Critical</b> 80+, <b style="color:var(--high)">High</b> 65+, <b style="color:var(--elev)">Elevated</b> 45+, otherwise <b style="color:var(--watch)">Watch</b>. The global index is the average of all tracked hotspots. 7d is the change from the score recorded seven days earlier.</p>
+    </details>
     <table class="idx"><thead><tr><th style="width:10px"></th><th>Hotspot</th><th class="r">Index</th><th class="r">7d</th><th class="r spk">Trend</th></tr></thead><tbody>` +
     hs.map(h => { const s = sevOf(h.score); return `<tr class="row" tabindex="0" data-id="${esc(h.id)}">
       <td><span class="sevbar" style="background:${s[1]}"></span></td>
