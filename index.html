@@ -683,7 +683,7 @@ function initGlobe() {
 /* Countries tied to a tracked hotspot are tinted by that hotspot's severity (the highest one wins). */
 const RISK_FILL = { crit: "rgba(229,83,75,0.24)", high: "rgba(232,131,58,0.19)", elev: "rgba(217,178,63,0.14)", watch: "rgba(106,167,122,0.10)" };
 /* Only the countries where each conflict is fought are tinted (not every party to it). */
-const RISK_COUNTRIES = { iran: "364", ukraine: "804", levant: "376 422 275", yemen: "887", sudan: "729", drc: "180", taiwan: "158", korea: "408 410", venezuela: "862", iraq: "368 760", horn: "706 232" };
+const RISK_COUNTRIES = { iran: "364", ukraine: "804", levant: "376 422 275", yemen: "887", sudan: "729", drc: "180", taiwan: "158", korea: "408 410", venezuela: "862", cuba: "192", iraq: "368 760", horn: "706 232" };
 function riskFills() {
   const best = {};
   for (const h of state.hotspots) for (const c of (RISK_COUNTRIES[h.id] || "").split(" ")) if (c && (best[c] == null || h.score > best[c])) best[c] = h.score;
@@ -918,7 +918,7 @@ const BLOCS = [
   ["Nuclear-armed", "Possesses nuclear weapons (Israel undeclared)", "840 643 156 826 250 356 586 408 376"]
 ].map(([n, d, c]) => ({ n, d, set: new Set(c.split(" ")) }));
 /* Which tracked hotspots involve each country. */
-const HOT_COUNTRIES = { iran: "364", ukraine: "804 643", levant: "376 422 275", yemen: "887", sudan: "729", drc: "180 646", taiwan: "158 156", scs: "608 156 704", blacksea: "804 643 792", baltic: "233 428 440 643 246 752", horn: "706 231 232", korea: "408 410", venezuela: "862", iraq: "368 760" };
+const HOT_COUNTRIES = { iran: "364", ukraine: "804 643", levant: "376 422 275", yemen: "887", sudan: "729", drc: "180 646", taiwan: "158 156", scs: "608 156 704", blacksea: "804 643 792", baltic: "233 428 440 643 246 752", horn: "706 231 232", korea: "408 410", venezuela: "862", cuba: "192", iraq: "368 760" };
 const cInfo = {}, cLeaders = {};
 async function loadCountryInfo(code) {
   if (cInfo[code]) return;
@@ -1471,6 +1471,7 @@ const HOT_WORDS = {
   horn: ["somalia", "somaliland", "ethiopia(n)?", "eritrea", "al-shabaab"],
   korea: ["north korea(n)?", "pyongyang", "kim jong un"],
   venezuela: ["venezuela(n)?", "maduro", "machado", "caracas"],
+  cuba: ["cuba(n|ns)?", "havana", "d[ií]az-canel", "guant[aá]namo"],
   iraq: ["iraq(i)?", "baghdad", "syria(n)?", "damascus", "erbil", "kurdistan"]
 };
 const HOT_RX = Object.entries(HOT_WORDS).map(([k, ws]) => [k, ws.map(w => new RegExp(`\\b${w}\\b`, "gi"))]);
